@@ -1,0 +1,10 @@
+{
+  "description": "Guideline’lara uygun tasarımları yeniden düzenleyerek ekiplerin tutarlı ve profesyonel arayüzler oluşturmasına yardımcı olur.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
