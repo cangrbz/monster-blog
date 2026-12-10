@@ -24,6 +24,9 @@
  *       anything else        → app/(frontend)/not-found.tsx              → <NotFoundPage />
  *
  * Page components receive plain props (slug, page number); no page reads the URL directly.
+ *
+ * File mode: when the built site is opened straight from disk (file://, the shared zip), real
+ * paths cannot work, so URLs move into the hash: #/haber/gta-6?sayfa=2. Not needed in Next.js.
  */
 import {
   createContext,
@@ -73,11 +76,33 @@ export function matchRoute(pathname: string): Route {
 
 type Location = { pathname: string; search: string; hash: string };
 
-const readLocation = (): Location => ({
-  pathname: window.location.pathname,
-  search: window.location.search,
-  hash: window.location.hash,
-});
+/** True when the page was opened from disk (the shared zip): routes live in the URL hash. */
+const FILE_MODE = typeof window !== "undefined" && window.location.protocol === "file:";
+
+/** Splits "/haber/x?sayfa=2#bolum" into its parts. */
+function parsePath(path: string): Location {
+  const hashAt = path.indexOf("#");
+  const beforeHash = hashAt === -1 ? path : path.slice(0, hashAt);
+  const hash = hashAt === -1 ? "" : path.slice(hashAt);
+  const searchAt = beforeHash.indexOf("?");
+  return {
+    pathname: (searchAt === -1 ? beforeHash : beforeHash.slice(0, searchAt)) || "/",
+    search: searchAt === -1 ? "" : beforeHash.slice(searchAt),
+    hash,
+  };
+}
+
+const readLocation = (): Location =>
+  FILE_MODE
+    ? parsePath(window.location.hash.startsWith("#/") ? window.location.hash.slice(1) : "/")
+    : {
+        pathname: window.location.pathname,
+        search: window.location.search,
+        hash: window.location.hash,
+      };
+
+/** The href to put in the DOM for an internal path. */
+const toHref = (path: string) => (FILE_MODE ? `#${path}` : path);
 
 const RouterContext = createContext<{ location: Location; navigate: (to: string) => void }>({
   location: { pathname: "/", search: "", hash: "" },
@@ -90,12 +115,32 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onPop = () => setLocation(readLocation());
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    if (FILE_MODE) window.addEventListener("hashchange", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onPop);
+    };
   }, []);
 
   const navigate = useCallback((to: string) => {
-    window.history.pushState(null, "", to);
+    window.history.pushState(null, "", toHref(to));
     setLocation(readLocation());
+  }, []);
+
+  // File mode: a plain in-page link (#bolum, #social) would replace the route held in the hash.
+  // Keep the route and scroll to the target instead.
+  useEffect(() => {
+    if (!FILE_MODE) return;
+    const onClick = (event: globalThis.MouseEvent) => {
+      const anchor = (event.target as Element | null)?.closest?.("a");
+      const href = anchor?.getAttribute("href");
+      if (!href || !href.startsWith("#") || href.startsWith("#/") || event.defaultPrevented) return;
+      event.preventDefault();
+      const id = decodeURIComponent(href.slice(1));
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
   }, []);
 
   // After every navigation: jump to the #hash target if there is one, otherwise to the top.
@@ -150,7 +195,7 @@ export function Link({
     navigate(href);
   };
 
-  return <a href={href} onClick={handleClick} {...rest} />;
+  return <a href={internal ? toHref(href) : href} onClick={handleClick} {...rest} />;
 }
 
 /** Sets the browser tab title (Next.js: export `generateMetadata` from the route instead). */
