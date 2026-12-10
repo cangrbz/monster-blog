@@ -7,6 +7,7 @@ import { ScoreRing, SectionHead, Tag } from "../components/ui";
 import { hrefForStory, hrefForTitle } from "../lib/data";
 import { Link, useDocumentTitle } from "../lib/router";
 import { EsportsCarousel } from "../sections/EsportsCarousel";
+import { GearCarousel } from "../sections/GearCarousel";
 import { Hero } from "../sections/Hero";
 import { VideoCarousel } from "../sections/VideoCarousel";
 
@@ -233,6 +234,8 @@ export function HomePage() {
             </section>
           </div>
         </section>
+
+        <GearCarousel />
     </main>
   );
 }

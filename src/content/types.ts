@@ -189,3 +189,11 @@ export type Match = {
   format: string;
   status: "live" | "upcoming" | "finished";
 };
+
+/** Store product promoted on the blog (Payload: `products` collection, or the store's feed). */
+export type Product = {
+  name: string;
+  image: Media;
+  /** Product page on the Monster Notebook store; opens in a new tab. */
+  url: string;
+};
